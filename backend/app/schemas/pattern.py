@@ -73,6 +73,7 @@ class PatternOut(BaseModel):
     total_stitches: int | None
     est_yards: float | None
     est_cost: float | None
+    is_valid: bool
     created_at: datetime
     rounds: list[RoundOut]
 
@@ -82,6 +83,7 @@ class PatternSummary(BaseModel):
     id: int
     version: int
     total_stitches: int | None
+    is_valid: bool
     created_at: datetime
 
 
@@ -89,11 +91,14 @@ class ValidationIssue(BaseModel):
     round: int
     code: str
     message: str
+    stated: int | None = None  # total_mismatch only: what the pattern claims
+    computed: int | None = None  # total_mismatch only: what the stitches add up to
 
 
 class ValidationResult(BaseModel):
     valid: bool
     issues: list[ValidationIssue]
+    total_stitches: int
 
 
 class EstimateOut(BaseModel):

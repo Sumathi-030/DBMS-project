@@ -4,6 +4,7 @@ from sqlalchemy import JSON, DateTime, ForeignKey, Integer, Numeric, UniqueConst
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
+from app.services.validator import analyze_pattern
 
 
 class Pattern(Base):
@@ -33,3 +34,8 @@ class Pattern(Base):
         passive_deletes=True,
         order_by="PatternRound.round_number",
     )
+
+    @property
+    def is_valid(self) -> bool:
+        """True when the stored rounds have no stitch-count problems (recomputed, never stale)."""
+        return not analyze_pattern(self.rounds)["issues"]

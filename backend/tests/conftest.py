@@ -3,6 +3,7 @@ import os
 # Must be set before the app is imported.
 os.environ["DATABASE_URL"] = "sqlite:///./test_stitchcraft.db"
 os.environ["AI_PROVIDER"] = "mock"
+os.environ["JWT_SECRET"] = "test-secret-that-is-long-enough-for-hs256"
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

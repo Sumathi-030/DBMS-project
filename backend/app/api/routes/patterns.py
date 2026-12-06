@@ -32,6 +32,7 @@ def pattern_to_out(p: Pattern) -> PatternOut:
         total_stitches=p.total_stitches,
         est_yards=float(p.est_yards) if p.est_yards is not None else None,
         est_cost=float(p.est_cost) if p.est_cost is not None else None,
+        is_valid=p.is_valid,
         created_at=p.created_at,
         rounds=[RoundOut.model_validate(r) for r in p.rounds],
     )
@@ -41,7 +42,7 @@ def _estimate(p: Pattern, yarn: YarnType | None) -> EstimateOut:
     try:
         data = pattern_service.estimate_for_pattern(p.total_stitches or 0, p.pattern_json["yarn_weight"], yarn)
     except ValueError as exc:
-        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc))
+        raise HTTPException(422, str(exc))
     return EstimateOut(**data)
 
 
@@ -58,9 +59,10 @@ def generate_pattern(
 ):
     project = get_owned_project(db, project_id, user)
     yarn = None
-    if payload.yarn_type_id is not None:
-        yarn = db.get(YarnType, payload.yarn_type_id)
-        if yarn is None:
+    yarn_id = payload.yarn_type_id if payload.yarn_type_id is not None else project.yarn_type_id
+    if yarn_id is not None:
+        yarn = db.get(YarnType, yarn_id)
+        if yarn is None and payload.yarn_type_id is not None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Yarn type not found")
 
     draft, issues = ai_service.generate_pattern(payload.description)  # AIServiceError -> 502 (see main.py)
@@ -85,7 +87,9 @@ def validate_pattern(pattern_id: int, db: Session = Depends(get_db), user: User 
         r.computed_total = report["computed_totals"][r.round_number]
     pattern.total_stitches = sum(report["computed_totals"].values())
     db.commit()
-    return ValidationResult(valid=not report["issues"], issues=report["issues"])
+    return ValidationResult(
+        valid=not report["issues"], issues=report["issues"], total_stitches=pattern.total_stitches
+    )
 
 
 @router.get("/patterns/{pattern_id}/estimate", response_model=EstimateOut)
@@ -96,7 +100,9 @@ def estimate_pattern(
     user: User = Depends(get_current_user),
 ):
     pattern = get_owned_pattern(db, pattern_id, user)
-    yarn_id = yarn_type_id if yarn_type_id is not None else pattern.yarn_type_id
+    yarn_id = yarn_type_id
+    if yarn_id is None:
+        yarn_id = pattern.project.yarn_type_id or pattern.yarn_type_id
     yarn = db.get(YarnType, yarn_id) if yarn_id is not None else None
     if yarn_type_id is not None and yarn is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Yarn type not found")

@@ -69,6 +69,8 @@ def analyze_pattern(rounds) -> dict:
                     "round": n,
                     "code": "total_mismatch",
                     "message": f"Pattern says {claimed} stitches but the stitches add up to {produced}.",
+                    "stated": claimed,
+                    "computed": produced,
                 }
             )
 

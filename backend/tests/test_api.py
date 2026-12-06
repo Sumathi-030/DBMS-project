@@ -91,3 +91,90 @@ def test_save_and_unsave_tutorial(client, auth):
     assert [t["id"] for t in saved] == [tid] and saved[0]["is_saved"] is True
     client.delete(f"/tutorials/{tid}/save", headers=auth)
     assert client.get("/tutorials?saved_only=true", headers=auth).json() == []
+
+
+# ---- project yarn + status, and the response fields the frontend reads ----
+
+def _yarns(client, auth):
+    return {y["name"]: y["id"] for y in client.get("/yarns", headers=auth).json()}
+
+
+def test_project_keeps_yarn_and_status(client, auth):
+    yarn_id = client.get("/yarns", headers=auth).json()[0]["id"]
+    r = client.post("/projects", json={"title": "Ball", "yarn_type_id": yarn_id}, headers=auth)
+    assert r.status_code == 201
+    body = r.json()
+    assert body["yarn_type_id"] == yarn_id and body["status"] == "draft" and body["pattern_count"] == 0
+
+    r = client.put(f"/projects/{body['id']}", json={"status": "in_progress"}, headers=auth)
+    assert r.json()["status"] == "in_progress" and r.json()["yarn_type_id"] == yarn_id  # untouched fields stay
+
+    assert client.put(f"/projects/{body['id']}", json={"status": "finished"}, headers=auth).status_code == 422
+    assert client.put(f"/projects/{body['id']}", json={"title": None}, headers=auth).status_code == 422
+
+
+def test_project_rejects_unknown_yarn(client, auth):
+    assert client.post("/projects", json={"title": "Ball", "yarn_type_id": 9999}, headers=auth).status_code == 404
+    pid = client.post("/projects", json={"title": "Ball"}, headers=auth).json()["id"]
+    assert client.put(f"/projects/{pid}", json={"yarn_type_id": 9999}, headers=auth).status_code == 404
+
+
+def test_project_list_shows_pattern_count(client, auth, project_id):
+    client.post(f"/projects/{project_id}/patterns/generate", json={"description": "ball"}, headers=auth)
+    client.post(f"/projects/{project_id}/patterns/generate", json={"description": "ball"}, headers=auth)
+    empty = client.post("/projects", json={"title": "Empty"}, headers=auth).json()["id"]
+    counts = {p["id"]: p["pattern_count"] for p in client.get("/projects", headers=auth).json()}
+    assert counts == {project_id: 2, empty: 0}
+
+
+def test_generate_uses_the_projects_yarn_when_none_is_sent(client, auth):
+    yarn_id = client.get("/yarns", headers=auth).json()[0]["id"]
+    pid = client.post("/projects", json={"title": "Ball", "yarn_type_id": yarn_id}, headers=auth).json()["id"]
+    body = client.post(f"/projects/{pid}/patterns/generate", json={"description": "ball"}, headers=auth).json()
+    assert body["pattern"]["yarn_type_id"] == yarn_id
+    assert body["estimate"]["skeins_needed"] >= 1 and body["estimate"]["total_cost"] > 0
+
+
+def test_estimate_follows_the_projects_current_yarn(client, auth):
+    yarns = client.get("/yarns", headers=auth).json()
+    cheap, dear = yarns[0], max(yarns, key=lambda y: y["price"])
+    pid = client.post("/projects", json={"title": "Ball", "yarn_type_id": cheap["id"]}, headers=auth).json()["id"]
+    pat = client.post(f"/projects/{pid}/patterns/generate", json={"description": "ball"}, headers=auth).json()["pattern"]
+    before = client.get(f"/patterns/{pat['id']}/estimate", headers=auth).json()["total_cost"]
+    client.put(f"/projects/{pid}", json={"yarn_type_id": dear["id"]}, headers=auth)
+    after = client.get(f"/patterns/{pat['id']}/estimate", headers=auth).json()["total_cost"]
+    assert after > before
+    # an explicit ?yarn_type_id= still wins
+    again = client.get(f"/patterns/{pat['id']}/estimate?yarn_type_id={cheap['id']}", headers=auth).json()["total_cost"]
+    assert again == before
+
+
+def test_is_valid_flag_and_issue_numbers(client, auth, project_id):
+    from app.database import SessionLocal
+    from app.models import PatternRound
+
+    pat = client.post(
+        f"/projects/{project_id}/patterns/generate", json={"description": "ball"}, headers=auth
+    ).json()["pattern"]
+    assert pat["is_valid"] is True
+    assert client.get(f"/projects/{project_id}", headers=auth).json()["patterns"][0]["is_valid"] is True
+
+    with SessionLocal() as db:  # simulate a pattern whose claimed count is wrong
+        row = db.query(PatternRound).filter_by(pattern_id=pat["id"], round_number=2).one()
+        row.expected_total = 13
+        db.commit()
+
+    assert client.get(f"/patterns/{pat['id']}", headers=auth).json()["is_valid"] is False
+    result = client.post(f"/patterns/{pat['id']}/validate", headers=auth).json()
+    assert result["valid"] is False and result["total_stitches"] == 144
+    issue = result["issues"][0]
+    assert (issue["round"], issue["code"], issue["stated"], issue["computed"]) == (2, "total_mismatch", 13, 12)
+
+
+def test_cors_allows_both_vite_origins(client):
+    for origin in ("http://localhost:5173", "http://127.0.0.1:5173"):
+        r = client.options(
+            "/projects",
+            headers={"Origin": origin, "Access-Control-Request-Method": "GET", "Access-Control-Request-Headers": "authorization"},
+        )
+        assert r.status_code == 200 and r.headers["access-control-allow-origin"] == origin

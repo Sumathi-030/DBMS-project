@@ -35,8 +35,7 @@ pip install -r requirements.txt
 cp .env.example .env                                  # then edit JWT_SECRET etc.
 
 docker compose up -d db                               # PostgreSQL (or use your own)
-alembic revision --autogenerate -m "initial schema"   # first time only; commit the generated file
-alembic upgrade head
+alembic upgrade head                                  # the initial migration is committed in alembic/versions
 python -m app.seed
 uvicorn app.main:app --reload
 ```
@@ -60,12 +59,12 @@ Tests use a throwaway SQLite file and the mock AI, so no Postgres or API key is 
 | POST | /auth/register | email + password (8-72 chars) |
 | POST | /auth/login | form-encoded `username` (email) + `password`; returns JWT |
 | GET | /auth/me | |
-| GET/POST | /projects | |
-| GET/PUT/DELETE | /projects/{id} | owner only; 404 otherwise |
-| POST | /projects/{id}/patterns/generate | `{description, yarn_type_id?}` -> pattern + issues + estimate |
+| GET/POST | /projects | create takes `{title, yarn_type_id?, status?, description?}`; list items carry `status`, `yarn_type_id`, `pattern_count` |
+| GET/PUT/DELETE | /projects/{id} | owner only; 404 otherwise. `status` is `draft`, `in_progress` or `completed` |
+| POST | /projects/{id}/patterns/generate | `{description, yarn_type_id?}` -> pattern + issues + estimate. The yarn defaults to the project's |
 | GET | /patterns/{id} | |
 | POST | /patterns/{id}/validate | re-checks stored rounds, returns issues with round numbers |
-| GET | /patterns/{id}/estimate | optional `?yarn_type_id=` |
+| GET | /patterns/{id}/estimate | yarn: `?yarn_type_id=`, else the project's current yarn, else the yarn the pattern was made with |
 | GET | /yarns | |
 | GET | /tutorials | optional `?saved_only=true` (addition to the contract) |
 | GET | /tutorials/{id} | |
@@ -81,3 +80,28 @@ Tests use a throwaway SQLite file and the mock AI, so no Postgres or API key is 
   The per-stitch table in `estimator.py` is an assumption, so document it in the report.
 - Known limit: the validator assumes patterns worked in the round (amigurumi). Flat, chain-based
   pieces do not follow the "consume previous round" rule.
+
+## Connecting the frontend
+
+Run the API on port 8000 and set `VITE_USE_MOCK=false` in `frontend/.env`. CORS allows `http://localhost:5173` and
+`http://127.0.0.1:5173`; to add more, set `CORS_ORIGINS='["http://localhost:5173","https://your-site.example"]'` in `.env`
+(a JSON list). Login is form-encoded, which the frontend sends by default.
+
+## Changes after the first review
+
+Found by running the delivered code against PostgreSQL and the real frontend:
+
+- `projects` now has `yarn_type_id` and `status` (as in the ER diagram). Before, the yarn the user picked was silently dropped,
+  so every estimate had `skeins_needed: null` and `total_cost: null`, and a project's status could not be saved.
+- Generate and estimate use the project's yarn when none is sent.
+- Unknown `yarn_type_id` on projects returns 404 instead of a database foreign-key error.
+- Patterns and pattern summaries include `is_valid`; validation returns `total_stitches`, and `total_mismatch` issues carry
+  `stated` and `computed`.
+- Project list includes `pattern_count`.
+- The initial Alembic migration (`0001`) is committed; tested up, down and up again on PostgreSQL 16.
+- CORS also allows `127.0.0.1:5173`; a warning is logged if `JWT_SECRET` is still the placeholder.
+- Replaced the deprecated `HTTP_422_UNPROCESSABLE_ENTITY` constant; tests use a long JWT secret (no key-length warning).
+- 7 new tests (31 in total).
+
+Open points for the team: seed prices (3.50, 4.00 ...) have no currency, and the mock AI provider returns the same
+"Little Ball" pattern for every description (use `AI_PROVIDER=anthropic` for real patterns).

@@ -1,12 +1,19 @@
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.api.routes import auth, catalog, patterns, projects
 from app.core.config import get_settings
 from app.services.ai_service import AIServiceError
 
 settings = get_settings()
+
+if settings.jwt_secret.startswith("change-me"):
+    logging.getLogger("uvicorn.error").warning(
+        "JWT_SECRET is still the placeholder value. Set a long random string in .env before deploying."
+    )
 
 app = FastAPI(title="StitchCraft AI API", version="0.1.0")
 
@@ -32,7 +39,7 @@ def ai_error_handler(_: Request, exc: AIServiceError):
 @app.get("/health", tags=["meta"])
 def health():
     return {"status": "ok"}
-from fastapi.responses import RedirectResponse
+
 
 @app.get("/", include_in_schema=False)
 def root():

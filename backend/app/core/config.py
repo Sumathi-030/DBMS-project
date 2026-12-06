@@ -21,7 +21,8 @@ class Settings(BaseSettings):
     generate_limit_per_hour: int = 10
 
     waste_buffer: float = 0.15
-    cors_origins: list[str] = ["http://localhost:5173"]
+    # Vite dev server. Override with CORS_ORIGINS='["https://your-site.example"]' (JSON list) in .env.
+    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
 
 
 @lru_cache
