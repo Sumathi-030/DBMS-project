@@ -16,7 +16,7 @@ import usePageTitle from '../hooks/usePageTitle';
 import { cx } from '../lib/cx';
 import { getErrorMessage } from '../lib/errors';
 import { PATTERN_EXAMPLES, titleFromDescription } from '../lib/examples';
-import { formatDate, formatMoney, plural } from '../lib/format';
+import { formatDate, formatMoney, formatWeight, plural } from '../lib/format';
 import { normalizeStatus } from '../lib/normalize';
 
 function ProjectCard({ project, yarn, yarnsLoading }) {
@@ -29,7 +29,7 @@ function ProjectCard({ project, yarn, yarnsLoading }) {
 
       <p className="mt-1 text-sm text-ink/80">
         {yarn ? (
-          `${yarn.name}, ${yarn.weight}`
+          `${yarn.name}, ${formatWeight(yarn.weight)}`
         ) : yarnsLoading ? (
           <span className="inline-block h-4 w-32 animate-pulse rounded bg-ink/10 align-middle" aria-label="Loading yarn" />
         ) : (

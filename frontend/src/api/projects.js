@@ -7,9 +7,12 @@ export async function list() {
   return asList(data);
 }
 
-// GET /projects/{id}
+// GET /projects/{id}  (pattern versions are shown newest first, whatever order the server uses)
 export async function get(id) {
   const { data } = await http.get(`/projects/${id}`);
+  if (Array.isArray(data?.patterns)) {
+    return { ...data, patterns: [...data.patterns].sort((a, b) => b.version - a.version) };
+  }
   return data;
 }
 

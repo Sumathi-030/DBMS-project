@@ -16,7 +16,7 @@ import useAsync from '../hooks/useAsync';
 import usePageTitle from '../hooks/usePageTitle';
 import { getErrorMessage, isNotFound } from '../lib/errors';
 import { PATTERN_EXAMPLES } from '../lib/examples';
-import { formatDate, plural } from '../lib/format';
+import { formatDate, formatWeight, plural } from '../lib/format';
 
 export default function ProjectDetail() {
   const { id } = useParams();
@@ -117,7 +117,7 @@ export default function ProjectDetail() {
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
             <StatusBadge status={project.status} />
             <p className="min-h-5 text-sm text-ink/80">
-              {yarn ? `${yarn.name}, ${yarn.weight} weight` : yarnsQ.loading ? '' : 'No yarn chosen'}
+              {yarn ? `${yarn.name}, ${formatWeight(yarn.weight)} weight` : yarnsQ.loading ? '' : 'No yarn chosen'}
             </p>
           </div>
         </div>
@@ -206,6 +206,7 @@ export default function ProjectDetail() {
                     </div>
                     <p className="mt-1.5 text-sm text-ink/80">
                       {p.round_count != null && `${plural(p.round_count, 'round')}. `}
+                      {p.total_stitches != null && `${plural(p.total_stitches, 'stitch', 'stitches')}. `}
                       {p.created_at && `Created ${formatDate(p.created_at)}.`}
                       {index === 0 && ' Latest.'}
                     </p>

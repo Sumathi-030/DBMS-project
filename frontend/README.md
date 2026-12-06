@@ -29,18 +29,20 @@ the team can demo the frontend before the FastAPI backend exists.
 
 ### Connect to the real backend
 
-In `.env`:
+1. Start the backend (see `../backend/README.md`): PostgreSQL, `alembic upgrade head`, `python -m app.seed`,
+   `uvicorn app.main:app --reload`.
+2. In `frontend/.env` (copy `.env.example`):
 
 ```
 VITE_USE_MOCK=false
 VITE_API_URL=http://localhost:8000
 ```
 
-Nothing else changes. The mock plugs in as an Axios adapter, so the real interceptors, token handling and
-API modules run in both modes.
+3. `npm run dev` and open http://localhost:5173. The backend allows CORS from `localhost:5173` and `127.0.0.1:5173`.
 
-If FastAPI's login uses `OAuth2PasswordRequestForm`, set `VITE_LOGIN_FORMAT=form`. The frontend then sends
-`username` and `password` as form data instead of JSON. Remember to enable CORS for `http://localhost:5173`.
+Nothing else changes. The mock plugs in as an Axios adapter, so the real interceptors, token handling and API
+modules run in both modes. Sign-in sends form data (`VITE_LOGIN_FORMAT=form`, the default) because the backend uses
+FastAPI's `OAuth2PasswordRequestForm`.
 
 ## Folder structure
 
@@ -66,41 +68,31 @@ src/
 | Yarns | `/yarns` | `GET /yarns` |
 | Tutorials | `/tutorials`, `/tutorials/:id` | `GET /tutorials`, `GET /tutorials/{id}`, `POST/DELETE /tutorials/{id}/save` |
 
-## What the backend needs to return
+## What the backend returns
 
-The contract fixes the endpoints, not every response body. These are the shapes the frontend expects. If the
-backend differs, change `src/lib/normalize.js`. It is the only place that reads these fields.
+These are the shapes the real backend (`../backend`) sends. `src/lib/normalize.js` is the only place that reads
+pattern, validation and estimate fields, and it understands both these names and the demo backend's.
 
-- **`POST /auth/login`** returns `{ "access_token": "<jwt>", "token_type": "bearer" }`. The token is sent back as
-  `Authorization: Bearer <jwt>`. Any `401` outside the auth calls signs the user out.
-- **`GET /auth/me`** returns `{ id, email, created_at }`.
-- **`GET /projects`** returns an array of `{ id, user_id, yarn_type_id, title, status, created_at }`.
-  Optional extras: `pattern_count`.
-  `status` is one of `draft`, `in_progress`, `completed`.
-- **`GET /projects/{id}`** returns the same fields plus
-  `patterns: [{ id, version, is_valid, created_at, title?, round_count? }]`, newest first.
-  The project page's version list depends on this.
-- **`POST /projects` and `PUT /projects/{id}`** take `{ title, yarn_type_id, status? }`.
-- **`POST /projects/{id}/patterns/generate`** takes `{ description }` and returns the new pattern (below).
-  Each call creates a new `version`.
-- **`GET /patterns/{id}`** returns
-  `{ id, project_id, version, is_valid, created_at, raw_json, rounds: [{ id, round_no, instruction, stitch_count }] }`.
-  `raw_json` may hold `title`, `summary`, `difficulty`, `materials: { hook, yarn_weight, notions[] }`,
-  `abbreviations: { sc: "single crochet" }` and `notes[]`. All of these are optional. If `rounds` is missing, the
-  frontend falls back to `raw_json.rounds`.
-- **`POST /patterns/{id}/validate`** returns
-  `{ is_valid, total_stitches, results: [{ round_no, stated, computed, ok, message }] }`.
-  An `errors` / `issues` list of `{ round_no, message }` is also understood.
-- **`GET /patterns/{id}/estimate`** returns
-  `{ total_stitches, yards_needed, skeins_needed, estimated_cost, yarn: { name, weight, yards_per_skein, price } }`.
-- **`GET /yarns`** returns an array of `{ id, name, weight, yards_per_skein, price }`.
-- **`GET /tutorials`** and **`GET /tutorials/{id}`** return `{ id, title, level, content, is_saved }`, where
-  `is_saved` is for the signed-in user. `level` is `beginner`, `intermediate` or `advanced`. There is no "list saved"
-  endpoint in the contract, so the Saved filter uses `is_saved`.
-- **Tutorial `content`** is plain text with a tiny markup: `## heading`, `1. numbered`, `- bullet`, blank-line
-  paragraphs and `**bold**`. It is never rendered as HTML.
+- **`POST /auth/login`** takes form fields `username` (the email) and `password`, returns `{ access_token, token_type }`.
+  The token is sent back as `Authorization: Bearer <jwt>`. Any `401` outside the auth calls signs the user out.
+- **`GET /projects`** returns `{ id, title, description, yarn_type_id, status, created_at, pattern_count }`.
+  `status` is `draft`, `in_progress` or `completed`. **`GET /projects/{id}`** adds
+  `patterns: [{ id, version, total_stitches, is_valid, created_at }]` (the UI sorts them newest first).
+- **`POST /projects`, `PUT /projects/{id}`** take `{ title, yarn_type_id, status }`. The project's yarn is used for every
+  pattern generated in it and for the estimate.
+- **`POST /projects/{id}/patterns/generate`** takes `{ description }` and returns `{ pattern, issues, estimate, notice }`.
+- **`GET /patterns/{id}`** returns `{ id, project_id, version, title, difficulty, yarn_weight, hook_size_mm, yarn_type_id,
+  total_stitches, est_yards, est_cost, is_valid, created_at, rounds: [{ round_number, instructions, ops, expected_total,
+  computed_total }] }`.
+- **`POST /patterns/{id}/validate`** returns `{ valid, total_stitches, issues: [{ round, code, message, stated?, computed? }] }`.
+- **`GET /patterns/{id}/estimate`** returns `{ total_stitches, yarn_weight, yards_needed, skeins_needed, total_cost, waste_buffer }`.
+  `skeins_needed` and `total_cost` are `null` when the project has no yarn.
+- **`GET /yarns`** returns `{ id, name, weight, yards_per_skein, price }`. Weights like `dk` and `super_bulky` are shown as
+  "DK" and "Super bulky".
+- **`GET /tutorials`**, **`GET /tutorials/{id}`** return `{ id, title, content, difficulty, is_saved }`.
 - **Errors**: FastAPI's `{ "detail": "message" }` or the `422` list form. Both are turned into readable sentences.
-- **Currency**: prices are shown in `VITE_CURRENCY` (default `INR`).
+- **Currency**: prices are shown in `VITE_CURRENCY` (default `INR`). The backend's seed prices are plain numbers (3.50,
+  4.00 ...), so change either the seed or `VITE_CURRENCY` to match.
 
 ## Colours and look
 
@@ -130,6 +122,6 @@ default sans-serif is used.
 
 - Progress ("mark round done") is stored per pattern in the browser, not on the server, since the ER diagram has
   no table for it.
-- Hand-off checks run: production build, and a scripted browser run (43 checks) of sign-in, registration, quick
+- Hand-off checks run: production build, and a scripted browser run (43 checks in demo mode, 39 more against the real backend and PostgreSQL) of sign-in, registration, quick
   generate, project create / edit / delete, pattern generation, stitch-count check, round follow-along, yarn estimate,
   tutorial save, 404 pages, phone-width layouts (no sideways scroll at 390px) and a text-contrast audit.

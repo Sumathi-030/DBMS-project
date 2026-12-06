@@ -7,12 +7,12 @@ import useAsync from '../hooks/useAsync';
 import usePageTitle from '../hooks/usePageTitle';
 import { cx } from '../lib/cx';
 import { getErrorMessage } from '../lib/errors';
-import { formatMoney, formatNumber } from '../lib/format';
+import { formatMoney, formatNumber, formatWeight } from '../lib/format';
 
 // Thinnest to thickest, so the filter reads in a natural order.
 const WEIGHT_ORDER = ['lace', 'fingering', 'sport', 'dk', 'worsted', 'aran', 'bulky', 'super bulky'];
 const rank = (w) => {
-  const i = WEIGHT_ORDER.indexOf(String(w).toLowerCase());
+  const i = WEIGHT_ORDER.indexOf(String(w).toLowerCase().replace(/[_-]+/g, ' '));
   return i === -1 ? 99 : i;
 };
 
@@ -22,7 +22,7 @@ function YarnCard({ yarn }) {
     <li className="rounded-xl border border-ink/15 bg-surface p-5">
       <div className="flex items-start justify-between gap-3">
         <h2 className="text-lg font-semibold leading-snug">{yarn.name}</h2>
-        <span className="shrink-0 rounded-full bg-lilac-100 px-2.5 py-0.5 text-xs font-bold">{yarn.weight}</span>
+        <span className="shrink-0 rounded-full bg-lilac-100 px-2.5 py-0.5 text-xs font-bold">{formatWeight(yarn.weight)}</span>
       </div>
       <dl className="mt-4 grid grid-cols-2 gap-4">
         <div>
@@ -72,7 +72,7 @@ export default function Yarns() {
                 weight === w ? 'border-ink bg-ink text-white' : 'border-ink/25 hover:border-ink/60',
               )}
             >
-              {w === 'all' ? 'All weights' : w}
+              {w === 'all' ? 'All weights' : formatWeight(w)}
             </button>
           ))}
         </div>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import * as projectsApi from '../api/projects';
 import { getErrorMessage } from '../lib/errors';
+import { formatWeight } from '../lib/format';
 import { normalizeStatus } from '../lib/normalize';
 import { STATUS_OPTIONS } from './Badges';
 import Button from './Button';
@@ -73,7 +74,7 @@ export default function ProjectFormModal({ open, onClose, project, yarns = [], o
           <option value="">Choose a yarn</option>
           {yarns.map((y) => (
             <option key={y.id} value={y.id}>
-              {y.name} ({y.weight})
+              {y.name} ({formatWeight(y.weight)})
             </option>
           ))}
         </SelectField>

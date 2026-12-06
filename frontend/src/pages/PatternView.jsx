@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, ListChecks } from 'lucide-react';
+import { ArrowLeft, Info, ListChecks } from 'lucide-react';
 import * as patternsApi from '../api/patterns';
 import * as projectsApi from '../api/projects';
+import * as yarnsApi from '../api/yarns';
 import Button, { ButtonLink } from '../components/Button';
 import Container from '../components/Container';
 import { ErrorState, Skeleton } from '../components/feedback';
@@ -24,6 +25,7 @@ export default function PatternView() {
     enabled: Boolean(pattern?.projectId),
   });
   const estimateQ = useAsync(async () => normalizeEstimate(await patternsApi.estimate(id)), [id]);
+  const yarnsQ = useAsync(() => yarnsApi.list(), []);
   const progress = useProgress(id);
 
   const [validation, setValidation] = useState(null);
@@ -37,6 +39,9 @@ export default function PatternView() {
   }, [id]);
 
   const project = projectQ.data;
+  // The estimate follows the project's yarn, so show that one (falling back to the yarn the pattern was made with).
+  const yarnId = project?.yarn_type_id ?? pattern?.yarnTypeId;
+  const yarn = (yarnsQ.data ?? []).find((y) => y.id === yarnId);
   const heading = pattern?.title || project?.title || (pattern ? `Pattern version ${pattern.version}` : 'Pattern');
   usePageTitle(heading);
 
@@ -142,6 +147,11 @@ export default function PatternView() {
         </Button>
       </header>
 
+      <p className="mt-5 flex items-start gap-2 rounded-xl border border-honey-200 bg-honey-100 px-4 py-2.5 text-sm text-honey-700">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <span>AI-generated patterns can contain mistakes. Test a small swatch before you trust it.</span>
+      </p>
+
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr_auto]">
         <div className="lg:col-start-1 lg:row-span-3 lg:row-start-1">
           <RoundsCard pattern={pattern} validation={validation} progress={progress} />
@@ -158,7 +168,7 @@ export default function PatternView() {
         </div>
 
         <div className="lg:col-start-2 lg:row-start-2">
-          <EstimatePanel query={estimateQ} pattern={pattern} />
+          <EstimatePanel query={estimateQ} pattern={pattern} yarn={yarn} />
         </div>
 
         <div className="lg:col-start-1 lg:row-start-4">

@@ -201,7 +201,7 @@ export function ValidationPanel({ pattern, validation, validating, error, onVali
       <span className={cx(chip, 'bg-clay-100 text-clay-700')}>{plural(problems.length, 'mismatch', 'mismatches')}</span>
     );
   } else if (pattern.isValid) {
-    status = <span className={cx(chip, 'bg-moss-100 text-moss-600')}>Passed last check</span>;
+    status = <span className={cx(chip, 'bg-moss-100 text-moss-600')}>All counts match</span>;
   } else {
     status = <span className={cx(chip, 'bg-lilac-200 text-ink')}>Not checked yet</span>;
   }
@@ -222,7 +222,7 @@ export function ValidationPanel({ pattern, validation, validating, error, onVali
           <>
             <p className="text-sm leading-relaxed text-ink/80">
               {pattern.isValid
-                ? 'This pattern passed its last check. Run it again any time.'
+                ? "This pattern's stitch counts add up. Run the check again any time."
                 : `Not checked yet. We compare each ${noun}'s stitch count with what its instruction makes.`}
             </p>
             <Button variant="secondary" size="sm" onClick={onValidate} loading={validating}>
@@ -301,9 +301,10 @@ function Tile({ label, value, className }) {
   );
 }
 
-export function EstimatePanel({ query, pattern }) {
+export function EstimatePanel({ query, pattern, yarn: yarnFromProject }) {
   const { data, loading, error, reload } = query;
   const total = data?.totalStitches ?? pattern.totalStitches;
+  const yarn = data?.yarn ?? yarnFromProject ?? null;
 
   return (
     <section aria-labelledby="estimate-heading" className="rounded-2xl bg-surface p-5 sm:p-6">
@@ -311,9 +312,7 @@ export function EstimatePanel({ query, pattern }) {
         <h2 id="estimate-heading" className="text-lg font-bold">
           Yarn &amp; cost estimate
         </h2>
-        {data?.yarn?.name && (
-          <span className={cx(chip, 'bg-tide-50 text-tide-700')}>{data.yarn.name}</span>
-        )}
+        {yarn?.name && <span className={cx(chip, 'bg-tide-50 text-tide-700')}>{yarn.name}</span>}
       </div>
 
       {loading && !data ? (
@@ -336,16 +335,20 @@ export function EstimatePanel({ query, pattern }) {
             <Tile label="Skeins" value={formatNumber(data.skeins)} className="bg-tide-50" />
             <Tile label="Est. cost" value={formatMoney(data.cost)} className="bg-moss-100" />
           </dl>
-          {data.yarn && (
+          {yarn ? (
             <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-lilac-50 px-4 py-3">
               <div className="min-w-0">
-                <p className="truncate font-bold">{data.yarn.name}</p>
+                <p className="truncate font-bold">{yarn.name}</p>
                 <p className="text-sm text-ink/80">
-                  {formatNumber(data.yarn.yards_per_skein)} yds / skein, {formatMoney(data.yarn.price)} per skein
+                  {formatNumber(yarn.yards_per_skein)} yds / skein, {formatMoney(yarn.price)} per skein
                 </p>
               </div>
               <span className="shrink-0 font-mono text-sm font-semibold">{formatNumber(total)} sts</span>
             </div>
+          ) : (
+            <p className="mt-3 rounded-xl bg-lilac-50 px-4 py-3 text-sm text-ink/80">
+              No yarn is set for this project, so skeins and cost can't be worked out. Edit the project and choose a yarn.
+            </p>
           )}
         </>
       ) : null}

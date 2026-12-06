@@ -33,3 +33,9 @@ export function plural(n, one, many = `${one}s`) {
 export function capitalize(s = '') {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+// 'dk' -> 'DK', 'super_bulky' -> 'Super bulky', 'Worsted' -> 'Worsted'
+export function formatWeight(weight) {
+  const w = String(weight ?? '').trim().toLowerCase().replace(/[_-]+/g, ' ');
+  return w === 'dk' ? 'DK' : capitalize(w);
+}
