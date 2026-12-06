@@ -1,0 +1,82 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  THEME TOKENS (space-separated RGB so Tailwind can add opacity)
+  Matched to the team's reference UI:
+    ink     #102B53  navy       text and primary buttons
+    paper   #CEB5D4  lavender   page background
+    surface #FFFFFF  white      cards, inputs, navbar
+    lilac   pale purples        panels, pending rows, secondary buttons, progress track
+    moss    greens              done rows, verified chips
+    tide    blues               info chips, links
+    clay    reds                stitch-count mismatches, errors
+    honey   yellows             notices and alerts
+*/
+:root {
+  --ink: 16 43 83;
+  --paper: 206 181 212;
+  --surface: 255 255 255;
+
+  --lilac-50: 239 230 242;
+  --lilac-100: 232 213 237;
+  --lilac-200: 218 205 227;
+  --lilac-600: 107 70 135;
+
+  --moss-100: 209 250 229;
+  --moss-200: 167 243 208;
+  --moss-500: 16 185 129;
+  --moss-600: 4 120 87;
+
+  --tide-50: 220 232 246;
+  --tide-100: 191 214 238;
+  --tide-600: 30 64 175;
+  --tide-700: 27 58 110;
+
+  --clay-100: 255 228 230;
+  --clay-200: 254 205 211;
+  --clay-500: 244 63 94;
+  --clay-700: 159 18 57;
+
+  --honey-100: 254 243 199;
+  --honey-200: 253 230 138;
+  --honey-700: 146 64 14;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    @apply font-display tracking-tight;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(var(--tide-600));
+    outline-offset: 2px;
+  }
+
+  /* On navy surfaces the focus ring flips to white. */
+  .on-dark :focus-visible {
+    outline-color: #fff;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
