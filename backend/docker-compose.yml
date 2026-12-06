@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: stitch
+      POSTGRES_PASSWORD: stitch
+      POSTGRES_DB: stitchcraft
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg2://stitch:stitch@db:5432/stitchcraft
+    depends_on: [db]
+    ports: ["8000:8000"]
+volumes:
+  pgdata:
