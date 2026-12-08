@@ -1,0 +1,9 @@
+.venv/
+.venv-*/
+__pycache__/
+.pytest_cache/
+*.pyc
+prompt_to_paste.txt
+eval_patterns/
+evaluation_results.csv
+.env
