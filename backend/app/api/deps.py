@@ -1,5 +1,7 @@
+
 import time
 from collections import defaultdict, deque
+from uuid import UUID
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
@@ -15,51 +17,74 @@ settings = get_settings()
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 
-def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
+def get_current_user(
+    token: str = Depends(oauth2_scheme),
+    db: Session = Depends(get_db),
+) -> User:
     user_id = decode_access_token(token)
     user = db.get(User, user_id) if user_id else None
+
     if user is None:
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED,
             "Invalid or expired token",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
     return user
 
 
-def get_owned_project(db: Session, project_id: int, user: User) -> Project:
-    """404 (not 403) for other people's projects so ids can't be probed."""
-    project = db.scalar(select(Project).where(Project.id == project_id, Project.user_id == user.id))
+def get_owned_project(db: Session, project_id: UUID, user: User) -> Project:
+    """Return 404 for projects not owned by the current user."""
+    project = db.scalar(
+        select(Project).where(
+            Project.id == project_id,
+            Project.user_id == user.id,
+        )
+    )
+
     if project is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Project not found")
+
     return project
 
 
-def get_owned_pattern(db: Session, pattern_id: int, user: User) -> Pattern:
+def get_owned_pattern(db: Session, pattern_id: UUID, user: User) -> Pattern:
     pattern = db.scalar(
         select(Pattern)
         .join(Project, Pattern.project_id == Project.id)
-        .where(Pattern.id == pattern_id, Project.user_id == user.id)
+        .where(
+            Pattern.id == pattern_id,
+            Project.user_id == user.id,
+        )
     )
+
     if pattern is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Pattern not found")
+
     return pattern
 
 
 class SlidingWindowLimiter:
-    """Per-user, in-memory limiter. Fine for one server process; use Redis if you scale out."""
+    """Per-user, in-memory limiter. Fine for one server process."""
 
     def __init__(self, limit: int, window_seconds: int = 3600):
         self.limit, self.window = limit, window_seconds
-        self.hits: dict[int, deque] = defaultdict(deque)
+        self.hits: dict[UUID, deque] = defaultdict(deque)
 
-    def check(self, user_id: int) -> None:
+    def check(self, user_id: UUID) -> None:
         now = time.monotonic()
         q = self.hits[user_id]
+
         while q and now - q[0] > self.window:
             q.popleft()
+
         if len(q) >= self.limit:
-            raise HTTPException(status.HTTP_429_TOO_MANY_REQUESTS, "Generation limit reached. Try again later.")
+            raise HTTPException(
+                status.HTTP_429_TOO_MANY_REQUESTS,
+                "Generation limit reached. Try again later.",
+            )
+
         q.append(now)
 
     def clear(self) -> None:
