@@ -2,8 +2,8 @@ import http from './client';
 import { LOGIN_FORMAT } from '../lib/config';
 
 // POST /auth/register
-export async function register({ email, password }) {
-  const { data } = await http.post('/auth/register', { email, password });
+export async function register({ username, email, password }) {
+  const { data } = await http.post('/auth/register', { username, email, password });
   return data;
 }
 

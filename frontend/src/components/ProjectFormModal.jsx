@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import * as projectsApi from '../api/projects';
 import { getErrorMessage } from '../lib/errors';
-import { formatWeight } from '../lib/format';
 import { normalizeStatus } from '../lib/normalize';
 import { STATUS_OPTIONS } from './Badges';
 import Button from './Button';
@@ -10,10 +9,9 @@ import { InlineAlert } from './feedback';
 import Modal from './Modal';
 
 // Creates a project (POST /projects) or edits one (PUT /projects/{id}).
-export default function ProjectFormModal({ open, onClose, project, yarns = [], onSaved }) {
+export default function ProjectFormModal({ open, onClose, project, onSaved }) {
   const editing = Boolean(project);
   const [title, setTitle] = useState('');
-  const [yarnId, setYarnId] = useState('');
   const [status, setStatus] = useState('draft');
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
@@ -22,7 +20,6 @@ export default function ProjectFormModal({ open, onClose, project, yarns = [], o
   useEffect(() => {
     if (!open) return;
     setTitle(project?.title ?? '');
-    setYarnId(project?.yarn_type_id ? String(project.yarn_type_id) : '');
     setStatus(normalizeStatus(project?.status));
     setErrors({});
     setFormError('');
@@ -33,15 +30,14 @@ export default function ProjectFormModal({ open, onClose, project, yarns = [], o
     e.preventDefault();
     const found = {};
     if (!title.trim()) found.title = 'Enter a title for the project.';
-    else if (title.trim().length > 120) found.title = 'Keep the title under 120 characters.';
-    if (!yarnId) found.yarn = 'Choose the yarn you plan to use.';
+    else if (title.trim().length > 100) found.title = 'Keep the title under 100 characters.';
     setErrors(found);
     if (Object.keys(found).length) return;
 
     setBusy(true);
     setFormError('');
     try {
-      const payload = { title: title.trim(), yarn_type_id: Number(yarnId) };
+      const payload = { project_name: title.trim() };
       const saved = editing
         ? await projectsApi.update(project.id, { ...payload, status })
         : await projectsApi.create(payload);
@@ -61,23 +57,9 @@ export default function ProjectFormModal({ open, onClose, project, yarns = [], o
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           error={errors.title}
-          maxLength={140}
+          maxLength={100}
           placeholder="Cotton turtle for Maya"
         />
-        <SelectField
-          label="Yarn"
-          hint="Used for the yarn and cost estimate."
-          value={yarnId}
-          onChange={(e) => setYarnId(e.target.value)}
-          error={errors.yarn}
-        >
-          <option value="">Choose a yarn</option>
-          {yarns.map((y) => (
-            <option key={y.id} value={y.id}>
-              {y.name} ({formatWeight(y.weight)})
-            </option>
-          ))}
-        </SelectField>
         {editing && (
           <SelectField label="Status" value={status} onChange={(e) => setStatus(e.target.value)}>
             {STATUS_OPTIONS.map((s) => (

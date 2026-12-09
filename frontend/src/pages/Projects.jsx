@@ -33,7 +33,7 @@ function ProjectCard({ project, yarn, yarnsLoading }) {
         ) : yarnsLoading ? (
           <span className="inline-block h-4 w-32 animate-pulse rounded bg-ink/10 align-middle" aria-label="Loading yarn" />
         ) : (
-          'No yarn chosen'
+          'Choose yarn when generating a pattern'
         )}
       </p>
 
@@ -110,8 +110,7 @@ export default function Projects() {
     let project;
     try {
       project = await projectsApi.create({
-        title: form.title.trim() || titleFromDescription(form.description),
-        yarn_type_id: Number(form.yarnId),
+        project_name: form.title.trim() || titleFromDescription(form.description),
       });
     } catch (err) {
       setFormError(getErrorMessage(err));
@@ -120,7 +119,7 @@ export default function Projects() {
     }
 
     try {
-      const pattern = await patternsApi.generate(project.id, form.description.trim());
+      const pattern = await patternsApi.generate(project.id, form.description.trim(), String(form.yarnId));
       toast.success('Pattern drafted. Check its stitch counts next.');
       navigate(`/patterns/${pattern.id}`);
     } catch (err) {
@@ -294,7 +293,7 @@ export default function Projects() {
         </div>
       </section>
 
-      <ProjectFormModal open={creating} onClose={() => setCreating(false)} yarns={yarns} onSaved={onCreated} />
+      <ProjectFormModal open={creating} onClose={() => setCreating(false)} onSaved={onCreated} />
     </Container>
   );
 }
