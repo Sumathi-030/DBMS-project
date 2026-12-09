@@ -21,14 +21,15 @@ export function nextId(db, table) {
   return db.seq[table];
 }
 
-export function createPattern(db, project, description, { slip = true } = {}) {
-  const yarn = db.yarn_types.find((y) => y.id === project.yarn_type_id);
+export function createPattern(db, project, description, { slip = true, yarnTypeId } = {}) {
+  const yarn = db.yarn_types.find((y) => y.id === Number(yarnTypeId ?? project.yarn_type_id));
   const raw_json = generatePattern(description, { yarnWeight: yarn?.weight, slip });
 
   const version = db.patterns.filter((p) => p.project_id === project.id).reduce((m, p) => Math.max(m, p.version), 0) + 1;
   const pattern = {
     id: nextId(db, 'patterns'),
     project_id: project.id,
+    yarn_type_id: yarn?.id ?? null,
     raw_json,
     version,
     is_valid: false,
@@ -63,6 +64,7 @@ function fresh() {
 
   const user = {
     id: nextId(db, 'users'),
+    username: 'Demo User',
     email: DEMO_USER.email,
     password_hash: hashPassword(DEMO_USER.password),
     created_at: new Date().toISOString(),

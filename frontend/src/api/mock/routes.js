@@ -29,7 +29,7 @@ function userFromHeaders(headers) {
   throw new HttpError(401, 'Not authenticated');
 }
 
-const publicUser = (u) => ({ id: u.id, email: u.email, created_at: u.created_at });
+const publicUser = (u) => ({ id: u.id, username: u.username, email: u.email, created_at: u.created_at });
 
 // ---- helpers ---------------------------------------------------------------
 
@@ -81,7 +81,7 @@ function readProjectFields(body, db, { partial }) {
     if (title.length > 120) throw new HttpError(422, 'title: Keep the title under 120 characters.');
     out.title = title;
   }
-  if (!partial || body.yarn_type_id !== undefined) {
+  if (body.yarn_type_id !== undefined) {
     const yarn = db.yarn_types.find((y) => y.id === Number(body.yarn_type_id));
     if (!yarn) throw new HttpError(422, 'yarn_type_id: Choose a yarn.');
     out.yarn_type_id = yarn.id;
@@ -115,10 +115,13 @@ route(
     const email = String(body.email ?? '').trim().toLowerCase();
     const password = String(body.password ?? '');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpError(422, 'email: Enter a valid email address.');
+    const username = String(body.username ?? '').trim();
+    if (!username || username.length > 50) throw new HttpError(422, 'username: Enter a username of at most 50 characters.');
     if (password.length < 8) throw new HttpError(422, 'password: Use at least 8 characters.');
     if (db.users.some((u) => u.email === email)) throw new HttpError(409, 'An account with this email already exists.');
     const user = {
       id: nextId(db, 'users'),
+      username,
       email,
       password_hash: hashPassword(password),
       created_at: new Date().toISOString(),
@@ -195,7 +198,7 @@ route('POST', '/projects/:id/patterns/generate', ({ params, body, db, user }) =>
   if (description.length < 10) {
     throw new HttpError(422, 'description: Describe what you want to make in at least 10 characters.');
   }
-  const pattern = createPattern(db, project, description);
+  const pattern = createPattern(db, project, description, { yarnTypeId: body.yarn_type_id });
   if (project.status === 'draft') project.status = 'in_progress';
   return [201, patternOut(db, pattern)];
 });
@@ -220,7 +223,7 @@ route('POST', '/patterns/:id/validate', ({ params, db, user }) => {
 route('GET', '/patterns/:id/estimate', ({ params, db, user }) => {
   const pattern = ownedPattern(db, user, params.id);
   const project = ownedProject(db, user, pattern.project_id);
-  const yarn = db.yarn_types.find((y) => y.id === project.yarn_type_id);
+  const yarn = db.yarn_types.find((y) => y.id === Number(pattern.yarn_type_id ?? project.yarn_type_id));
   if (!yarn) throw new HttpError(422, 'This project has no yarn selected.');
 
   const total = roundsOf(db, pattern.id).reduce((sum, r) => sum + (r.stitch_count || 0), 0);

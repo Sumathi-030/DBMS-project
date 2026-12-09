@@ -9,6 +9,27 @@ export function asList(data) {
   return data?.items ?? data?.results ?? data?.data ?? [];
 }
 
+export function normalizeProject(project) {
+  if (!project) return project;
+  return {
+    ...project,
+    title: project.title ?? project.project_name ?? '',
+    project_name: project.project_name ?? project.title ?? '',
+    yarn_type_id: project.yarn_type_id == null ? null : String(project.yarn_type_id),
+  };
+}
+
+export function normalizeYarn(yarn) {
+  if (!yarn) return yarn;
+  return {
+    ...yarn,
+    id: String(yarn.id),
+    name: yarn.name ?? yarn.yarn_name ?? '',
+    weight: yarn.weight ?? yarn.yarn_weight ?? '',
+    price: yarn.price ?? yarn.price_per_skein ?? null,
+  };
+}
+
 function safeParse(value) {
   try {
     return JSON.parse(value);

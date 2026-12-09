@@ -52,8 +52,8 @@ export function AuthProvider({ children }) {
   }, []);
 
   const register = useCallback(
-    async ({ email, password }) => {
-      await authApi.register({ email, password });
+    async ({ username, email, password }) => {
+      await authApi.register({ username, email, password });
       return login({ email, password });
     },
     [login],

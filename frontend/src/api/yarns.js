@@ -1,5 +1,5 @@
 import http from './client';
-import { asList } from '../lib/normalize';
+import { asList, normalizeYarn } from '../lib/normalize';
 
 let cached = null;
 
@@ -8,7 +8,7 @@ export function list() {
   if (!cached) {
     cached = http
       .get('/yarns')
-      .then(({ data }) => asList(data))
+      .then(({ data }) => asList(data).map(normalizeYarn))
       .catch((err) => {
         cached = null;
         throw err;

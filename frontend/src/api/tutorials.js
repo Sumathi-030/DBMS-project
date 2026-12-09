@@ -2,7 +2,11 @@ import http from './client';
 import { asList } from '../lib/normalize';
 
 // The backend calls it `difficulty`, the screens say `level`.
-const withLevel = (t) => ({ ...t, level: t.level ?? t.difficulty });
+const withLevel = (t) => ({
+  ...t,
+  level: t.level ?? t.difficulty,
+  content: t.content ?? t.description ?? '',
+});
 
 // GET /tutorials   (each item is expected to carry is_saved for the signed-in user)
 export async function list() {

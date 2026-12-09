@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Pencil, Sparkles, Trash2 } from 'lucide-react';
 import * as patternsApi from '../api/patterns';
@@ -7,7 +7,7 @@ import * as yarnsApi from '../api/yarns';
 import { StatusBadge, ValidityBadge } from '../components/Badges';
 import Button, { ButtonLink } from '../components/Button';
 import Container from '../components/Container';
-import { TextAreaField } from '../components/Field';
+import { SelectField, TextAreaField } from '../components/Field';
 import { EmptyState, ErrorState, InlineAlert, Skeleton } from '../components/feedback';
 import Modal from '../components/Modal';
 import ProjectFormModal from '../components/ProjectFormModal';
@@ -27,7 +27,12 @@ export default function ProjectDetail() {
   const yarnsQ = useAsync(() => yarnsApi.list(), []);
   const project = projectQ.data;
   const yarns = yarnsQ.data ?? [];
-  const yarn = yarns.find((y) => y.id === project?.yarn_type_id);
+  const [yarnId, setYarnId] = useState('');
+  useEffect(() => {
+    if (project?.yarn_type_id) setYarnId(String(project.yarn_type_id));
+    else if (yarns.length) setYarnId((current) => current || String(yarns[0].id));
+  }, [project?.yarn_type_id, yarns]);
+  const yarn = yarns.find((y) => y.id === yarnId);
   usePageTitle(project?.title || 'Project');
 
   const [description, setDescription] = useState('');
@@ -44,10 +49,14 @@ export default function ProjectDetail() {
       setGenError('Describe what you want to make in at least 10 characters.');
       return;
     }
+    if (!yarnId) {
+      setGenError('Choose the yarn you plan to use.');
+      return;
+    }
     setGenerating(true);
     setGenError('');
     try {
-      const pattern = await patternsApi.generate(id, description.trim());
+      const pattern = await patternsApi.generate(id, description.trim(), yarnId);
       toast.success('Pattern drafted. Check its stitch counts next.');
       navigate(`/patterns/${pattern.id}`);
     } catch (err) {
@@ -117,7 +126,7 @@ export default function ProjectDetail() {
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
             <StatusBadge status={project.status} />
             <p className="min-h-5 text-sm text-ink/80">
-              {yarn ? `${yarn.name}, ${formatWeight(yarn.weight)} weight` : yarnsQ.loading ? '' : 'No yarn chosen'}
+              {yarn ? `${yarn.name}, ${formatWeight(yarn.weight)} selected for the next pattern` : yarnsQ.loading ? '' : 'Choose yarn for each pattern'}
             </p>
           </div>
         </div>
@@ -144,6 +153,19 @@ export default function ProjectDetail() {
 
           <form onSubmit={generate} noValidate className="mt-5 space-y-4">
             {genError && <InlineAlert>{genError}</InlineAlert>}
+            <SelectField
+              label="Yarn for this pattern"
+              value={yarnId}
+              onChange={(e) => setYarnId(e.target.value)}
+              disabled={generating || yarnsQ.loading}
+            >
+              <option value="">Choose a yarn</option>
+              {yarns.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} ({formatWeight(item.weight)})
+                </option>
+              ))}
+            </SelectField>
             <TextAreaField
               label="What do you want to crochet?"
               rows={4}
@@ -222,7 +244,6 @@ export default function ProjectDetail() {
         open={editing}
         onClose={() => setEditing(false)}
         project={project}
-        yarns={yarns}
         onSaved={(saved) => {
           setEditing(false);
           projectQ.setData((p) => ({ ...p, ...saved, patterns: saved.patterns ?? p?.patterns }));

@@ -2,10 +2,10 @@ import http from './client';
 
 // POST /projects/{id}/patterns/generate   { description }  ->  pattern
 // The LLM call can be slow, so this request gets a longer timeout.
-export async function generate(projectId, description) {
+export async function generate(projectId, description, yarnTypeId) {
   const { data } = await http.post(
     `/projects/${projectId}/patterns/generate`,
-    { description },
+    { description, ...(yarnTypeId ? { yarn_type_id: String(yarnTypeId) } : {}) },
     { timeout: 120000 },
   );
   return data?.pattern ?? data;

@@ -15,7 +15,7 @@ export default function Register() {
   const navigate = useNavigate();
   const toast = useToast();
 
-  const [form, setForm] = useState({ email: '', password: '', confirm: '' });
+  const [form, setForm] = useState({ username: '', email: '', password: '', confirm: '' });
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -25,6 +25,8 @@ export default function Register() {
   const submit = async (e) => {
     e.preventDefault();
     const found = {};
+    if (!form.username.trim()) found.username = 'Enter a username.';
+    else if (form.username.trim().length > 50) found.username = 'Keep your username under 50 characters.';
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) found.email = 'Enter a valid email address.';
     if (form.password.length < 8) found.password = 'Use at least 8 characters.';
     if (form.confirm !== form.password) found.confirm = "The passwords don't match.";
@@ -34,7 +36,7 @@ export default function Register() {
     setBusy(true);
     setFormError('');
     try {
-      await register({ email: form.email.trim(), password: form.password });
+      await register({ username: form.username.trim(), email: form.email.trim(), password: form.password });
       toast.success('Account created. Start by creating a project.');
       navigate('/projects', { replace: true });
     } catch (err) {
@@ -51,6 +53,14 @@ export default function Register() {
 
         <form onSubmit={submit} noValidate className="mt-6 space-y-4">
           {formError && <InlineAlert>{formError}</InlineAlert>}
+          <TextField
+            label="Username"
+            autoComplete="username"
+            value={form.username}
+            onChange={set('username')}
+            error={errors.username}
+            maxLength={50}
+          />
           <TextField
             label="Email"
             type="email"
