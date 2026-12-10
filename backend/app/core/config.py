@@ -1,3 +1,4 @@
+
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -12,17 +13,25 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
 
-    ai_provider: str = "mock"  # "mock" or "anthropic"
+    ai_provider: str = "mock"  # "mock", "anthropic", or "gemini"
     anthropic_api_key: str = ""
     ai_model: str = "claude-sonnet-5-5"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
     ai_timeout_seconds: int = 30
-    ai_max_retries: int = 2  # corrective retries after the first attempt
+    ai_max_retries: int = 2
     max_description_chars: int = 500
     generate_limit_per_hour: int = 10
 
     waste_buffer: float = 0.15
-    # Vite dev server. Override with CORS_ORIGINS='["https://your-site.example"]' (JSON list) in .env.
-    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+    # Allow the Vite frontend on ports 5173 and 5174.
+    cors_origins: list[str] = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+        "http://localhost:5174",
+        "http://127.0.0.1:5174",
+    ]
 
 
 @lru_cache

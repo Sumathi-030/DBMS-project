@@ -72,10 +72,54 @@ class AnthropicProvider:
             raise AIServiceError(f"LLM request failed: {exc.__class__.__name__}") from exc
         return resp.content[0].text
 
+class GeminiProvider:
+    """Generates crochet patterns using Google's Gemini API."""
+
+    def complete(self, system: str, messages: list[dict]) -> str:
+        if not settings.gemini_api_key:
+            raise AIServiceError("GEMINI_API_KEY is not set.")
+
+        from google import genai
+        from google.genai import types
+
+        contents = [
+            types.Content(
+                role="model" if message["role"] == "assistant" else "user",
+                parts=[types.Part.from_text(text=message["content"])],
+            )
+            for message in messages
+        ]
+
+        client = genai.Client(api_key=settings.gemini_api_key)
+
+        try:
+            response = client.models.generate_content(
+                model=settings.gemini_model,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=system,
+                    response_mime_type="application/json",
+                    max_output_tokens=3000,
+                ),
+            )
+        except Exception as exc:
+            raise AIServiceError(
+                f"Gemini request failed: {exc.__class__.__name__}"
+            ) from exc
+
+        if not response.text:
+            raise AIServiceError("Gemini returned an empty response.")
+
+        return response.text
 
 def get_provider():
+    """Return the configured AI provider."""
     if settings.ai_provider == "anthropic":
         return AnthropicProvider()
+
+    if settings.ai_provider == "gemini":
+        return GeminiProvider()
+
     return MockProvider()
 
 
