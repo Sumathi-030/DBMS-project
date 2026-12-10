@@ -13,9 +13,11 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
 
-    ai_provider: str = "mock"  # "mock" or "anthropic"
+    ai_provider: str = "mock"  # "mock", "anthropic", or "gemini"
     anthropic_api_key: str = ""
     ai_model: str = "claude-sonnet-5-5"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.5-flash-lite"
     ai_timeout_seconds: int = 30
     ai_max_retries: int = 2
     max_description_chars: int = 500
